@@ -13,6 +13,7 @@ Mini app web para controle de glicemia: tabela por dia e horário (como a folha 
 - Histórico com busca
 - Exportar: CSV (Excel), resumo em texto para o médico/WhatsApp, imprimir/PDF
 - Backup e restauração (JSON) para trocar de celular
+- Importar folhas antigas por foto: leitura automática com Gemini (chave própria, salva só no aparelho) ou copiando o comando para outra IA e colando a resposta
 - Metas configuráveis (as iniciais são referências comuns, não orientação médica)
 
 ## Dados
