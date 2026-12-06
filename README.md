@@ -13,7 +13,7 @@ Mini app web para controle de glicemia: tabela por dia e horário (como a folha 
 - Histórico com busca
 - Exportar: CSV (Excel), resumo em texto para o médico/WhatsApp, imprimir/PDF
 - Backup e restauração (JSON) para trocar de celular
-- Importar folhas antigas por foto: leitura automática com Gemini (chave própria, salva só no aparelho) ou copiando o comando para outra IA e colando a resposta
+- Importar folhas antigas por foto, com assistente passo a passo: ensina a criar a chave grátis do Gemini na primeira vez, lê a foto sozinho e mostra a prévia para conferir antes de salvar (ou usa o ChatGPT/outra IA, sem chave)
 - Metas configuráveis (as iniciais são referências comuns, não orientação médica)
 
 ## Dados

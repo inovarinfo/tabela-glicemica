@@ -22,6 +22,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#fbfbfa,#0d1419);--card:light-dark(#fff,#142029);--ink:light-dark(#13202a,#e7eef2);--mut:light-dark(#5b6b77,#93a4b0);--line:light-dark(#dfe4e8,#24333e);--pri:light-dark(#0f2a3d,#2f86b8);--pri-ink:#fff;--head:light-dark(#0f2a3d,#0b2233);--low:light-dark(#c4161c,#ff6b6b);--lowbg:light-dark(#fde8e8,#3a1517);--hi:light-dark(#b45309,#f5b04a);--hibg:light-dark(#fdf1df,#3a2a12);--vhi:light-dark(#9a3412,#ff8c4a);--vhibg:light-dark(#fbdccb,#47200e);--ok:light-dark(#1f5f86,#7cc4e8);--okbg:light-dark(#e6f1f7,#13293a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
 h1,h2{line-height:1.1;text-wrap:balance;margin:0}h2{font-size:22px;margin-bottom:12px}
 .band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1240px;margin:0 auto}
@@ -61,7 +62,7 @@ header .band{display:grid;gap:18px;padding-top:max(clamp(20px,3vw,40px),env(safe
         <h1>Controle Glicêmico</h1>
         <input id="pname" placeholder="Nome do paciente" aria-label="Nome do paciente">
       </div>
-      <button class="btn p noprint" id="addBtn" style="background:#fff;color:#0f2a3d;border-color:#fff">+ Nova medição</button>
+      <div class="noprint" style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn p" id="addBtn" style="background:#fff;color:#0f2a3d;border-color:#fff">+ Nova medição</button><button class="btn" id="wzTop" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.55)">Importar foto da folha</button></div>
     </div>
     <div class="per noprint" id="per" role="group" aria-label="Período"></div>
     <div class="kpis" id="kpis"></div>
@@ -168,37 +169,34 @@ label.f input,label.f select,label.f textarea{min-height:44px;padding:8px 10px;b
 </section>
 
 <style>
-#impTxt{width:100%;min-height:150px;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--card);color:var(--ink);font:14px/1.45 ui-monospace,monospace}
-#impPrev{margin-top:12px}#impPrev table{font-size:13px}#impPrev td{padding:4px 6px}
-.st{font-size:14px;margin:8px 0 0;min-height:1.4em}
-details.cfgai{margin-top:10px}details.cfgai summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700}
+.big{min-height:56px;font-size:18px;width:100%;display:flex;align-items:center;justify-content:center;text-decoration:none}
+code.k{font:700 16px ui-monospace,Menlo,monospace;background:var(--okbg);padding:1px 6px;border-radius:5px}
+.link{background:none;border:0;color:var(--ok);text-decoration:underline;cursor:pointer;min-height:44px;font:inherit;padding:0;text-align:left}
+dialog.wz{width:min(560px,96vw);max-height:94dvh}
+@media(max-width:600px){dialog.wz{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0;margin:0}}
+.wz .in{padding:18px 18px 28px;padding-top:max(18px,env(safe-area-inset-top));display:grid;gap:14px}
+.wz h3{font-size:24px;line-height:1.15}
+.wz p{margin:0}
+.wbar{display:flex;align-items:center;gap:12px}
+.steps{display:flex;gap:6px;flex:1}.steps i{flex:1;height:6px;border-radius:3px;background:var(--line)}.steps i.on{background:var(--pri)}
+ol.how{margin:0;padding-left:24px;display:grid;gap:8px;font-size:17px}
+.spin{width:64px;height:64px;border:7px solid var(--line);border-top-color:var(--pri);border-radius:50%;animation:sp 1s linear infinite;margin:10px auto}
+@keyframes sp{to{transform:rotate(360deg)}}
+.msg{padding:12px 14px;border-radius:10px;background:var(--okbg);font-size:17px}.msg.err{background:var(--lowbg);color:var(--low)}
+.thumb{max-height:220px;max-width:100%;border-radius:10px;margin:0 auto;display:block;opacity:.9}
+.wz textarea{width:100%;min-height:160px;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--card);color:var(--ink);font:14px/1.45 ui-monospace,monospace}
+.pv table{font-size:13px}.pv td,.pv th{padding:4px 6px}.pv td small{display:block;font-size:11px;color:var(--mut)}
 </style>
 <section class="band noprint" id="importar">
   <h2>Importar folhas antigas</h2>
-  <p class="mut" style="margin-top:-6px">Tire foto da folha de papel: a IA transcreve, você confere e adiciona à tabela.</p>
-  <div class="exp">
-    <div class="card"><h3>Por foto, direto no app</h3><p class="mut">Usa o Gemini (Google). Precisa de uma chave gratuita, configurada uma vez.</p>
-      <label class="btn p" style="display:flex;align-items:center;justify-content:center">Escolher foto da folha<input type="file" id="ph" accept="image/*" hidden></label>
-      <p class="st" id="phSt" role="status"></p>
-    </div>
-    <div class="card"><h3>Por foto, em outra IA</h3><p class="mut">Sem chave: copie o comando, mande com a foto no ChatGPT, Gemini ou outro, e cole a resposta abaixo.</p>
-      <button class="btn" id="cpPrompt">Copiar comando</button>
-    </div>
-  </div>
-  <details class="cfgai">
-    <summary>Configurar leitura por foto (chave do Gemini)</summary>
-    <p class="mut">Crie a chave em aistudio.google.com/apikey (conta Google) e cole aqui. Ela fica salva só neste aparelho e não vai no backup. A foto é enviada ao Google para leitura.</p>
-    <div class="cfg">
-      <label class="f">Chave da API<input id="aiKey" type="password" autocomplete="off" placeholder="AIza…"></label>
-      <label class="f">Modelo<input id="aiModel" placeholder="gemini-3.6-flash"></label>
-    </div>
-  </details>
-  <label class="f" style="margin-top:16px">Dados transcritos (uma linha por dia: data; jejum; 2h café; almoço; 2h almoço; janta; 2h janta; dormir; madrugada)
-    <textarea id="impTxt" placeholder="24/11/26;184;sem café;155;123;109;238;121;&#10;25/11/26;98;sem café;177;95;108;126;113;"></textarea>
-  </label>
-  <div class="tools" style="margin-top:10px"><button class="btn" id="impChk">Conferir</button><button class="btn p" id="impAdd">Adicionar à tabela</button><button class="btn" id="impClr">Limpar</button></div>
-  <div id="impPrev" class="scroll"></div>
+  <p class="mut" style="margin-top:-6px">Tire uma foto da folha de papel e o app passa os valores para a tabela.</p>
+  <button class="btn p big" id="wzOpen" style="max-width:420px">Importar folha por foto</button>
+  <p><button class="link" id="wzKey">Configurar ou trocar a chave do Gemini</button></p>
 </section>
+<dialog id="wz" class="wz" aria-label="Importar folha por foto"><div class="in">
+  <div class="wbar"><div class="steps" id="wzSteps"></div><button class="btn" id="wzX">Fechar</button></div>
+  <div id="wzBody" style="display:grid;gap:14px"></div>
+</div></dialog>
 
 <section class="band noprint">
   <h2>Metas</h2>
@@ -319,7 +317,7 @@ function render(){
 
 function renderTable(E){
   const days=[...new Set(E.map(x=>x.d))].sort().reverse();
-  if(!days.length){const tot=st.e.length;$('tblWrap').innerHTML=tot?`<div class="empty">Nenhuma medição neste período. Há ${tot} lançamentos em outras datas.<br><button class="btn p" data-p="0" style="margin-top:12px">Ver tudo</button></div>`:'<div class="empty">Nenhuma medição ainda. Toque em “+ Nova medição” para começar.</div>';return}
+  if(!days.length){const tot=st.e.length;$('tblWrap').innerHTML=tot?`<div class="empty">Nenhuma medição neste período. Há ${tot} lançamentos em outras datas.<br><button class="btn p" data-p="0" style="margin-top:12px">Ver tudo</button></div>`:'<div class="empty">Nenhuma medição ainda. Como quer começar?<div style="display:grid;gap:8px;max-width:340px;margin:14px auto 0"><button class="btn p big" data-act="new">Lançar uma medição</button><button class="btn big" data-act="wz">Importar folha por foto</button></div></div>';return}
   const map={};for(const x of E)map[x.d+'|'+x.s]=x;
   const head='<tr><th>Data</th>'+SLOTS.map(s=>`<th>${s.sh}</th>`).join('')+'</tr>';
   const rows=days.map(d=>{const wd=WD[new Date(dnum(d)).getDay()];
@@ -393,7 +391,7 @@ $('frm').addEventListener('submit',ev=>{ev.preventDefault();
 function confirmBox(title,msg,btn){return new Promise(res=>{$('cT').textContent=title;$('cM').textContent=msg;$('cYes').textContent=btn;const dl=$('cdlg');dl.returnValue='';dl.onclose=()=>res(dl.returnValue==='yes');dl.showModal()})}
 $('fDel').onclick=async()=>{if(!editing)return;const ed=editing;$('dlg').close();if(await confirmBox('Excluir medição?',`${SK[ed.s].n} de ${br(ed.d)}${ed.v!=null?' ('+ed.v+' mg/dL)':''}`,'Excluir')){st.e=st.e.filter(e=>e!==ed);save();render();toast('Excluída')}};
 
-$('tblWrap').addEventListener('click',e=>{const pb=e.target.closest('button[data-p]');if(pb){st.per=0;save();render();return}const td=e.target.closest('td.c');if(td)openForm(td.dataset.d,td.dataset.s)});
+$('tblWrap').addEventListener('click',e=>{const ab=e.target.closest('[data-act]');if(ab){ab.dataset.act==='new'?openForm():$('wzOpen').click();return}const pb=e.target.closest('button[data-p]');if(pb){st.per=0;save();render();return}const td=e.target.closest('td.c');if(td)openForm(td.dataset.d,td.dataset.s)});
 $('tblWrap').addEventListener('keydown',e=>{const td=e.target.closest('td.c');if(td&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openForm(td.dataset.d,td.dataset.s)}});
 $('per').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.per=+b.dataset.p;save();render()});
 $('q').addEventListener('input',()=>{histN=40;renderHist()});
@@ -444,7 +442,7 @@ $('imp').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)ret
     if(await confirmBox('Restaurar backup?',`${ok.length} medições serão carregadas, substituindo as atuais.`,'Restaurar')){st.e=ok;if(p.cfg)st.cfg={...st.cfg,...p.cfg};if(typeof p.name==='string')st.name=p.name;$('pname').value=st.name;save();render();toast('Backup restaurado')}
   }catch(_){toast('Arquivo de backup inválido')}e.target.value=''});
 
-/* --- Importação por foto / texto --- */
+/* --- Importação por foto (assistente passo a passo) --- */
 const ORDER=['jejum','pcafe','alm','palm','jan','pjan','dorm','madr'];
 const PROMPT=`Esta foto é uma folha de controle de glicemia escrita à mão. Transcreva TODAS as linhas preenchidas, uma linha por dia, colunas separadas por ponto e vírgula, nesta ordem:
 DATA;JEJUM;2H APÓS CAFÉ;ALMOÇO;2H APÓS ALMOÇO;JANTA;2H APÓS JANTA;DORMIR;MADRUGADA
@@ -463,13 +461,13 @@ function parseCell(c){
   let u=null;const um=rest.match(/(^|[^a-zà-ú])(\d+(?:[.,]\d+)?)\s*u\.?\s?i\b/i);
   if(um&&!/sem\s*$/i.test(rest.slice(0,um.index+um[1].length))){u=+um[2].replace(',','.');rest=(rest.slice(0,um.index)+um[1]+rest.slice(um.index+um[0].length)).trim()}
   rest=rest.replace(/^[-–·,;]+|[-–·,;]+$/g,'').trim();
-  if(v!=null&&(v<10||v>700)){rest=(c);v=null}
+  if(v!=null&&(v<10||v>700)){rest=c;v=null}
   if(v==null&&u==null&&!rest)return null;
   return{v,u,o:rest.slice(0,200)};
 }
 function parseText(txt){
   const out=[],bad=[];const now=new Date();
-  for(const raw of txt.split(/\r?\n/)){const line=raw.replace(/^[\s`*-]+|`+$/g,'').trim();if(!line)continue;
+  for(const raw of String(txt).split(/\r?\n/)){const line=raw.replace(/^[\s`*-]+|`+$/g,'').trim();if(!line)continue;
     const cols=line.split(/[;\t|]/);const dm=cols[0].trim().match(/^(\d{1,2})[\/.-](\d{1,2})(?:[\/.-](\d{2,4}))?$/);
     if(!dm){if(!/^data/i.test(cols[0].trim()))bad.push(line);continue}
     let y=dm[3]?+dm[3]:now.getFullYear();if(y<100)y+=2000;
@@ -480,43 +478,135 @@ function parseText(txt){
   }
   return{out,bad};
 }
-function preview(){
-  const {out,bad}=parseText($('impTxt').value);
-  if(!out.length){$('impPrev').innerHTML='<p class="mut">Nenhuma linha reconhecida. Cada linha deve começar com a data (DD/MM/AA).</p>';return out}
+function prevTable(out){
   const days=[...new Set(out.map(x=>x.d))].sort();const map={};for(const x of out)map[x.d+'|'+x.s]=x;
-  const exist=out.filter(x=>st.e.some(e=>e.d===x.d&&e.s===x.s)).length;
-  $('impPrev').innerHTML=`<p class="mut">${out.length} lançamentos em ${days.length} dias${exist?` · ${exist} já existem e serão substituídos`:''}${bad.length?` · ${bad.length} linha(s) ignorada(s)`:''}. Confira antes de adicionar:</p><table><thead><tr><th>Data</th>${SLOTS.map(s=>`<th>${s.sh}</th>`).join('')}</tr></thead><tbody>${days.map(d=>`<tr><td class="dt">${br(d)}</td>${SLOTS.map(s=>{const x=map[d+'|'+s.k];return x?`<td class="${cls(x.v,s.k)}">${x.v!=null?'<b>'+x.v+'</b>':''}${(x.u!=null||x.o)?'<small style="display:block;font-size:11px;color:var(--mut)">'+esc([x.u!=null?x.u+' UI':'',x.o].filter(Boolean).join(' · '))+'</small>':''}</td>`:'<td></td>'}).join('')}</tr>`).join('')}</tbody></table>`;
-  return out;
+  return `<div class="scroll pv"><table><thead><tr><th>Data</th>${SLOTS.map(s=>`<th>${s.sh}</th>`).join('')}</tr></thead><tbody>${days.map(d=>`<tr><td class="dt">${br(d)}</td>${SLOTS.map(s=>{const x=map[d+'|'+s.k];return x?`<td class="${cls(x.v,s.k)}">${x.v!=null?'<b>'+x.v+'</b>':''}${(x.u!=null||x.o)?'<small>'+esc([x.u!=null?x.u+' UI':'',x.o].filter(Boolean).join(' · '))+'</small>':''}</td>`:'<td></td>'}).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
-$('impChk').onclick=preview;
-$('impClr').onclick=()=>{$('impTxt').value='';$('impPrev').innerHTML=''};
-$('impAdd').onclick=async()=>{const out=preview();if(!out.length)return;
-  if(await confirmBox('Adicionar à tabela?',`${out.length} lançamentos serão adicionados. Valores no mesmo dia e horário serão substituídos.`,'Adicionar')){
-    const ks=new Set(out.map(x=>x.d+'|'+x.s));st.e=st.e.filter(e=>!ks.has(e.d+'|'+e.s)).concat(out);st.per=0;save();render();
-    $('impTxt').value='';$('impPrev').innerHTML='';toast(out.length+' lançamentos adicionados');window.scrollTo({top:0,behavior:'smooth'})}};
-$('cpPrompt').onclick=()=>copy(PROMPT).then(ok=>{if(!ok)showOut(PROMPT,'Copie o comando abaixo:');else toast('Comando copiado — cole na outra IA junto com a foto')});
 
 const AIK='glicemia.ai';let ai={key:'',model:''};
 try{ai={...ai,...JSON.parse(localStorage.getItem(AIK)||'{}')}}catch(_){}
-$('aiKey').value=ai.key;$('aiModel').value=ai.model;
-const saveAi=()=>{ai.key=$('aiKey').value.trim();ai.model=$('aiModel').value.trim();try{localStorage.setItem(AIK,JSON.stringify(ai))}catch(_){}};
-$('aiKey').addEventListener('change',saveAi);$('aiModel').addEventListener('change',saveAi);
+const saveAi=()=>{try{localStorage.setItem(AIK,JSON.stringify(ai))}catch(_){}};
+const PREF=['gemini-3.6-flash','gemini-3.7-flash','gemini-3.5-flash','gemini-flash-latest','gemini-2.5-flash'];
+const API='https://generativelanguage.googleapis.com/v1beta/';
+const wz=$('wz'),wb=$('wzBody');let wzText='',tmr=null,thumbUrl='';
+const steps=n=>{$('wzSteps').innerHTML=(ai.key&&n>0?[1,2,3]:[0,1,2,3]).map(i=>`<i class="${i<=n?'on':''}"></i>`).join('')};
+
+function view(name,o={}){
+  clearInterval(tmr);
+  if(name==='key'){steps(0);wb.innerHTML=`
+    <h3>Primeira vez: ativar a leitura de fotos</h3>
+    <p>Para ler a foto, o app usa a inteligência artificial do Google (Gemini). Para isso é preciso uma <b>chave</b>, que é <b>grátis</b> e só é feita <b>uma vez</b>.</p>
+    <ol class="how">
+      <li>Toque no botão <b>“Abrir site do Google”</b>.</li>
+      <li>Entre com sua conta Google (a mesma do Gmail ou YouTube).</li>
+      <li>Se aparecer uma tela de termos, marque e toque em continuar.</li>
+      <li>Toque em <b>“Criar chave de API”</b> (em inglês: <i>Create API key</i>).</li>
+      <li>Copie a chave: é um código grande que começa com <code class="k">AIza</code>.</li>
+      <li>Volte para este app, toque em <b>“Colar”</b> e depois em <b>“Salvar e continuar”</b>.</li>
+    </ol>
+    <a class="btn big" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Abrir site do Google</a>
+    <label class="f">Chave do Gemini<input id="wzKeyIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Cole aqui a chave" value="${esc(ai.key)}"></label>
+    <button class="btn big" data-a="paste">Colar</button>
+    <button class="btn p big" data-a="savekey">Salvar e continuar</button>
+    <p class="msg" id="wzKeyMsg" hidden></p>
+    <p class="mut">A chave fica salva só neste celular. A foto é enviada ao Google apenas para a leitura.</p>
+    <button class="link" data-a="other">Não quero criar chave: usar o ChatGPT ou outra IA</button>`;return}
+  if(name==='photo'){steps(1);wb.innerHTML=`
+    <h3>Foto da folha</h3>
+    <p class="msg">Dica: a folha inteira na foto, com boa luz, sem sombra e o mais reta possível.</p>
+    <label class="btn p big">Tirar foto agora<input type="file" accept="image/*" capture="environment" hidden></label>
+    <label class="btn big">Escolher foto da galeria<input type="file" accept="image/*" hidden></label>
+    <p>Depois de escolher a foto, a leitura <b>começa sozinha</b>. Não precisa apertar mais nada.</p>
+    <button class="link" data-a="other">Prefiro usar o ChatGPT ou outra IA</button>`;return}
+  if(name==='reading'){steps(2);let s=0;wb.innerHTML=`
+    <h3>Lendo a folha…</h3>
+    ${thumbUrl?`<img class="thumb" src="${thumbUrl}" alt="Foto escolhida">`:''}
+    <div class="spin" role="progressbar" aria-label="Lendo"></div>
+    <p class="msg" style="text-align:center">A inteligência artificial está lendo os números.<br>Isso leva de 10 a 60 segundos. <b>Não feche esta tela.</b><br><span id="wzSec">0</span> s</p>`;
+    tmr=setInterval(()=>{const e=$('wzSec');if(e)e.textContent=++s},1000);return}
+  if(name==='result'){steps(3);const days=new Set(o.out.map(x=>x.d)).size,vals=o.out.filter(x=>x.v!=null).length;wb.innerHTML=`
+    <h3>Confira os valores</h3>
+    <p class="msg">Encontrei <b>${days} dia${days>1?'s':''}</b> e <b>${vals} medições</b>. Compare com a folha de papel antes de salvar.</p>
+    ${prevTable(o.out)}
+    <button class="btn p big" data-a="save">Está certo: salvar na tabela</button>
+    <button class="btn big" data-a="fix">Corrigir algum número</button>
+    <div id="wzFixBox" hidden style="display:grid;gap:10px">
+      <p class="mut">Cada linha é um dia, na ordem: data; jejum; 2h café; almoço; 2h almoço; janta; 2h janta; dormir; madrugada. Corrija o número errado e toque em “Atualizar”.</p>
+      <textarea id="wzTa">${esc(wzText)}</textarea>
+      <button class="btn big" data-a="upd">Atualizar</button>
+    </div>
+    <button class="link" data-a="photo">Tirar outra foto</button>`;return}
+  if(name==='error'){steps(1);wb.innerHTML=`
+    <h3>Não deu certo</h3>
+    <p class="msg err">${esc(o.msg)}</p>
+    <button class="btn p big" data-a="photo">Tentar de novo</button>
+    ${o.rekey?'<button class="btn big" data-a="key">Trocar a chave</button>':''}
+    <button class="link" data-a="other">Usar o ChatGPT ou outra IA</button>`;return}
+  if(name==='other'){steps(1);wb.innerHTML=`
+    <h3>Usar outra IA (sem chave)</h3>
+    <ol class="how">
+      <li>Toque em <b>“Copiar comando”</b>.</li>
+      <li>Abra o ChatGPT, o Gemini ou outro app de IA.</li>
+      <li>Cole o comando, anexe a foto da folha e envie.</li>
+      <li>Copie a resposta inteira da IA.</li>
+      <li>Volte aqui, cole no campo abaixo e toque em <b>“Ver resultado”</b>.</li>
+    </ol>
+    <button class="btn big" data-a="copy">Copiar comando</button>
+    <textarea id="wzOt" placeholder="Cole aqui a resposta da IA"></textarea>
+    <button class="btn big" data-a="pasteot">Colar</button>
+    <button class="btn p big" data-a="fromtext">Ver resultado</button>`}
+}
+function keyMsg(t,err){const m=$('wzKeyMsg');if(!m)return;m.hidden=false;m.textContent=t;m.classList.toggle('err',!!err)}
+async function saveKey(){
+  const k=($('wzKeyIn').value||'').replace(/\s/g,'');
+  if(!k){keyMsg('Cole a chave no campo acima.',1);return}
+  keyMsg('Verificando a chave…');
+  try{const r=await fetch(API+'models?pageSize=200',{headers:{'x-goog-api-key':k}});const j=await r.json().catch(()=>({}));
+    if(!r.ok){keyMsg('A chave não funcionou. Confira se copiou ela inteira (começa com AIza) e tente de novo.',1);return}
+    const names=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace(/^models\//,''));
+    ai={key:k,model:PREF.find(p=>names.includes(p))||names.find(n=>/flash/.test(n)&&!/image|tts|live|audio|lite/.test(n))||PREF[0]};saveAi();
+    toast('Chave salva!');view('photo');
+  }catch(_){keyMsg('Sem conexão com a internet. Confira e tente de novo.',1)}
+}
 function toJpeg(file){return new Promise((res,rej)=>{const url=URL.createObjectURL(file),img=new Image();
-  img.onload=()=>{const k=Math.min(1,1800/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',.85).split(',')[1])};
-  img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('Não consegui abrir a imagem'))};img.src=url})}
-$('ph').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const stx=$('phSt');
-  saveAi();if(!ai.key){stx.textContent='Configure a chave do Gemini abaixo (ou use a opção "em outra IA").';document.querySelector('details.cfgai').open=true;$('aiKey').focus();return}
-  stx.textContent='Lendo a folha… pode levar até 1 minuto.';
-  try{const data=await toJpeg(f);const model=ai.model||'gemini-3.6-flash';
-    const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':ai.key},body:JSON.stringify({contents:[{parts:[{text:PROMPT},{inline_data:{mime_type:'image/jpeg',data}}]}],generationConfig:{temperature:0}})});
-    const j=await r.json().catch(()=>({}));
-    if(!r.ok)throw new Error(j.error?.message||('Erro '+r.status));
-    const txt=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('').trim();
-    if(!txt)throw new Error('A IA não retornou texto. Tente uma foto mais nítida.');
-    const ta=$('impTxt');ta.value=(ta.value.trim()?ta.value.trim()+'\n':'')+txt;
-    const n=preview().length;stx.textContent=`Pronto: ${n} lançamentos lidos. Confira a prévia e corrija o texto se precisar.`;
-    $('impTxt').scrollIntoView({behavior:'smooth',block:'start'});
-  }catch(err){stx.textContent='Não deu certo: '+err.message}});
+  img.onload=()=>{const k=Math.min(1,1800/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.85).split(',')[1])};
+  img.onerror=()=>rej(new Error('img'));img.src=url})}
+async function readPhoto(file){
+  if(thumbUrl)URL.revokeObjectURL(thumbUrl);thumbUrl=URL.createObjectURL(file);view('reading');
+  let data;try{data=await toJpeg(file)}catch(_){view('error',{msg:'Não consegui abrir essa imagem. Tente tirar a foto de novo.'});return}
+  const models=[...new Set([ai.model,...PREF].filter(Boolean))];let r,j,used;
+  try{for(const m of models){used=m;
+      r=await fetch(API+'models/'+encodeURIComponent(m)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':ai.key},body:JSON.stringify({contents:[{parts:[{text:PROMPT},{inline_data:{mime_type:'image/jpeg',data}}]}],generationConfig:{temperature:0}})});
+      j=await r.json().catch(()=>({}));if(r.status!==404)break}
+  }catch(_){view('error',{msg:'Sem conexão com a internet. Confira e tente de novo.'});return}
+  if(!r.ok){const t=(j.error&&j.error.message)||'';
+    if(r.status===400&&/key/i.test(t)||r.status===401||r.status===403)view('error',{msg:'A chave do Gemini não foi aceita. Toque em “Trocar a chave” e cole de novo.',rekey:1});
+    else if(r.status===429)view('error',{msg:'O limite gratuito do Gemini foi atingido por agora. Espere alguns minutos e tente de novo.'});
+    else view('error',{msg:'O Google não conseguiu ler a foto agora ('+r.status+'). Tente de novo em instantes.'});return}
+  if(used!==ai.model){ai.model=used;saveAi()}
+  wzText=((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(p=>p.text||'').join('').trim();
+  showResult('Não encontrei números nesta foto. Tente uma foto mais nítida, com a folha inteira e boa luz.');
+}
+function showResult(errMsg){const {out}=parseText(wzText);if(!out.length){view('error',{msg:errMsg}) ;return}view('result',{out})}
+function commit(){const {out}=parseText(wzText);if(!out.length)return;
+  const ks=new Set(out.map(x=>x.d+'|'+x.s));st.e=st.e.filter(e=>!ks.has(e.d+'|'+e.s)).concat(out);st.per=0;save();render();wz.close();
+  toast(out.filter(x=>x.v!=null).length+' medições salvas!');$('tblWrap').scrollIntoView({behavior:'smooth',block:'start'})}
+function openWz(forceKey){if(!wz.open)wz.showModal();view(forceKey||!ai.key?'key':'photo');wz.scrollTop=0}
+wb.addEventListener('change',e=>{if(e.target.type!=='file')return;const f=e.target.files[0];e.target.value='';if(f)readPhoto(f)});
+wb.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
+  if(a==='paste'||a==='pasteot'){const el=$(a==='paste'?'wzKeyIn':'wzOt');try{el.value=(await navigator.clipboard.readText()).trim()}catch(_){el.focus();toast('Toque e segure no campo e escolha “Colar”')}}
+  else if(a==='savekey')saveKey();
+  else if(a==='other')view('other');
+  else if(a==='photo')view(ai.key?'photo':'key');
+  else if(a==='key')view('key');
+  else if(a==='copy')copy(PROMPT).then(ok=>toast(ok?'Comando copiado!':'Não consegui copiar automaticamente'));
+  else if(a==='fromtext'){wzText=$('wzOt').value;showResult('Não encontrei datas e valores na resposta. Confira se colou a resposta inteira da IA.')}
+  else if(a==='fix'){const x=$('wzFixBox');x.hidden=!x.hidden;if(!x.hidden)$('wzTa').focus()}
+  else if(a==='upd'){wzText=$('wzTa').value;showResult('Não encontrei nenhuma linha válida. Cada linha deve começar com a data (DD/MM/AA).')}
+  else if(a==='save')commit();
+});
+$('wzX').onclick=()=>{clearInterval(tmr);wz.close()};
+$('wzOpen').onclick=()=>openWz();$('wzKey').onclick=()=>openWz(true);$('wzTop').onclick=()=>openWz();
 
 render();
 }
