@@ -313,13 +313,13 @@ function render(){
     [lows,'Hipoglicemias (< '+st.cfg.low+')'],
     [vs.length?Math.min(...vs)+'–'+Math.max(...vs):'—','Mín.–máx.'],
     [gmi?gmi.toFixed(1).replace('.',',')+'%':'—','HbA1c estimada*']
-  ].map(([b,s])=>`<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join('')+`<p style="grid-column:1/-1;margin:0;font-size:13px;opacity:.8">${V.length} medições no período. *Estimativa (GMI) pela média; não substitui o exame de laboratório.</p>`;
+  ].map(([b,s])=>`<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join('')+`<p style="grid-column:1/-1;margin:0;font-size:13px;opacity:.8">${V.length} medições no período${!V.length&&st.e.length?' (toque em “Tudo” para ver as '+st.e.filter(x=>x.v!=null).length+' do histórico)':''}. *Estimativa (GMI) pela média; não substitui o exame de laboratório.</p>`;
   renderTable(E);renderAvgs(V);drawChart();renderHist();
 }
 
 function renderTable(E){
   const days=[...new Set(E.map(x=>x.d))].sort().reverse();
-  if(!days.length){$('tblWrap').innerHTML='<div class="empty">Nenhuma medição ainda. Toque em “+ Nova medição” para começar.</div>';return}
+  if(!days.length){const tot=st.e.length;$('tblWrap').innerHTML=tot?`<div class="empty">Nenhuma medição neste período. Há ${tot} lançamentos em outras datas.<br><button class="btn p" data-p="0" style="margin-top:12px">Ver tudo</button></div>`:'<div class="empty">Nenhuma medição ainda. Toque em “+ Nova medição” para começar.</div>';return}
   const map={};for(const x of E)map[x.d+'|'+x.s]=x;
   const head='<tr><th>Data</th>'+SLOTS.map(s=>`<th>${s.sh}</th>`).join('')+'</tr>';
   const rows=days.map(d=>{const wd=WD[new Date(dnum(d)).getDay()];
@@ -393,7 +393,7 @@ $('frm').addEventListener('submit',ev=>{ev.preventDefault();
 function confirmBox(title,msg,btn){return new Promise(res=>{$('cT').textContent=title;$('cM').textContent=msg;$('cYes').textContent=btn;const dl=$('cdlg');dl.returnValue='';dl.onclose=()=>res(dl.returnValue==='yes');dl.showModal()})}
 $('fDel').onclick=async()=>{if(!editing)return;const ed=editing;$('dlg').close();if(await confirmBox('Excluir medição?',`${SK[ed.s].n} de ${br(ed.d)}${ed.v!=null?' ('+ed.v+' mg/dL)':''}`,'Excluir')){st.e=st.e.filter(e=>e!==ed);save();render();toast('Excluída')}};
 
-$('tblWrap').addEventListener('click',e=>{const td=e.target.closest('td.c');if(td)openForm(td.dataset.d,td.dataset.s)});
+$('tblWrap').addEventListener('click',e=>{const pb=e.target.closest('button[data-p]');if(pb){st.per=0;save();render();return}const td=e.target.closest('td.c');if(td)openForm(td.dataset.d,td.dataset.s)});
 $('tblWrap').addEventListener('keydown',e=>{const td=e.target.closest('td.c');if(td&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openForm(td.dataset.d,td.dataset.s)}});
 $('per').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.per=+b.dataset.p;save();render()});
 $('q').addEventListener('input',()=>{histN=40;renderHist()});
