@@ -185,6 +185,7 @@ ol.how{margin:0;padding-left:24px;display:grid;gap:8px;font-size:17px}
 .msg{padding:12px 14px;border-radius:10px;background:var(--okbg);font-size:17px}.msg.err{background:var(--lowbg);color:var(--low)}
 .thumb{max-height:220px;max-width:100%;border-radius:10px;margin:0 auto;display:block;opacity:.9}
 .wz textarea{width:100%;min-height:160px;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--card);color:var(--ink);font:14px/1.45 ui-monospace,monospace}
+.pv td.q{outline:3px dashed var(--hi);outline-offset:-3px}
 .pv table{font-size:13px}.pv td,.pv th{padding:4px 6px}.pv td small{display:block;font-size:11px;color:var(--mut)}
 </style>
 <section class="band noprint" id="importar">
@@ -444,26 +445,43 @@ $('imp').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)ret
 
 /* --- Importação por foto (assistente passo a passo) --- */
 const ORDER=['jejum','pcafe','alm','palm','jan','pjan','dorm','madr'];
-const PROMPT=`Esta foto é uma folha de controle de glicemia escrita à mão. Transcreva TODAS as linhas preenchidas, uma linha por dia, colunas separadas por ponto e vírgula, nesta ordem:
+const LAYOUT=`A foto é uma folha de controle de glicemia escrita à mão por um paciente brasileiro. É uma tabela: cada linha é um dia; as colunas, da esquerda para a direita, costumam ser: DATA, JEJUM, 2H APÓS (o café da manhã), ALMOÇO (antes do almoço), 2H APÓS (o almoço), JANTA (antes da janta), 2H APÓS (a janta). Às vezes a última coluna tem dois valores separados por barra ou traço vertical: o segundo é a medição AO DORMIR (pode estar escrito "dormir" na margem). Valores com horário de madrugada (ex.: 01:45) são MADRUGADA.
+Dicas de leitura:
+- Glicemia é número inteiro de 2 ou 3 dígitos (normalmente entre 40 e 450). Números circulados continuam valendo (geralmente marcam valores baixos).
+- "UI" é unidade de insulina: "5 ui" = 5 UI de insulina; "sem ui" = não aplicou insulina (é anotação, não valor).
+- Anotações como "sem café", "sem leite", "pão e leite", "não vim em casa" são observações daquela célula.
+- Ignore palavras riscadas, rabiscos e textos escritos na margem que não pertençam a uma célula.
+- Datas no formato DD/MM/AA; se o ano não estiver escrito, deixe só DD/MM.
+- Não invente: se não tiver certeza de um número, dê o seu melhor palpite e marque dúvida.`;
+const PROMPT=LAYOUT+`
+Responda somente com as linhas, uma por dia, colunas separadas por ponto e vírgula, nesta ordem:
 DATA;JEJUM;2H APÓS CAFÉ;ALMOÇO;2H APÓS ALMOÇO;JANTA;2H APÓS JANTA;DORMIR;MADRUGADA
-Regras:
-- Data no formato DD/MM/AA.
-- Em cada célula escreva o número da glicemia; se houver anotação junto, coloque depois do número (ex.: 171 sem UI, 184 5 UI).
-- Célula só com anotação (ex.: sem café): escreva só a anotação. Célula vazia: deixe vazia.
-- Se a coluna 2H APÓS JANTA tiver dois valores (separados por barra ou traço), o segundo vai em DORMIR.
-- Valor com horário anotado de madrugada vai em MADRUGADA.
-- Não invente valores; se algo estiver ilegível, escreva ?.
-Responda somente com as linhas, sem cabeçalho, sem comentários e sem formatação.`;
+Em cada célula: o número; se tiver anotação, depois do número (ex.: 171 sem UI; 184 5 UI). Célula só com anotação: só a anotação. Vazia: deixe vazia. Se tiver dúvida no número, coloque ? logo depois dele (ex.: 187?). Sem cabeçalho, sem comentários, sem formatação.`;
+const PROMPT_JSON=LAYOUT+`
+Responda SOMENTE com JSON válido neste formato:
+{"linhas":[{"data":"DD/MM/AA","jejum":C,"cafe2h":C,"almoco":C,"almoco2h":C,"janta":C,"janta2h":C,"dormir":C,"madrugada":C}]}
+onde cada C é null (célula vazia) ou {"valor":número inteiro ou null,"insulina":número ou null,"nota":"texto curto ou vazio","duvida":true/false}.
+Inclua todas as linhas preenchidas, na ordem da folha.`;
+const JK=['jejum','cafe2h','almoco','almoco2h','janta','janta2h','dormir','madrugada'];
+function jsonToText(raw){
+  let t=String(raw).trim().replace(/^```(?:json)?\s*|\s*```$/g,'');const i=t.indexOf('{'),j=t.lastIndexOf('}');if(i<0||j<0)return null;
+  let o;try{o=JSON.parse(t.slice(i,j+1))}catch(_){return null}
+  const L=Array.isArray(o)?o:(o.linhas||o.rows||[]);if(!Array.isArray(L))return null;
+  return L.map(r=>[String(r.data||'').trim(),...JK.map(k=>{const c=r[k];if(c==null)return'';if(typeof c!=='object')return String(c).replace(/[;\n]/g,' ');
+    const v=Number.isFinite(+c.valor)&&c.valor!==null&&c.valor!==''?Math.round(+c.valor)+(c.duvida?'?':''):'';
+    const u=c.insulina!=null&&c.insulina!==''&&+c.insulina>0?c.insulina+' UI':'';
+    return [v,u,String(c.nota||'').replace(/[;\n]/g,',').trim()].filter(Boolean).join(' ')})].join(';')).join('\n');
+}
 function parseCell(c){
   c=c.trim().replace(/\s+/g,' ');if(!c||c==='?')return null;
-  const m=c.match(/^(\d{2,3})(?!\d)\s*(.*)$/);let v=null,rest=c;
-  if(m){v=+m[1];rest=m[2]}
+  const m=c.match(/^(\d{2,3})(?!\d)(\?)?\s*(.*)$/);let v=null,rest=c,q=false;
+  if(m){v=+m[1];q=!!m[2];rest=m[3]}
   let u=null;const um=rest.match(/(^|[^a-zà-ú])(\d+(?:[.,]\d+)?)\s*u\.?\s?i\b/i);
   if(um&&!/sem\s*$/i.test(rest.slice(0,um.index+um[1].length))){u=+um[2].replace(',','.');rest=(rest.slice(0,um.index)+um[1]+rest.slice(um.index+um[0].length)).trim()}
   rest=rest.replace(/^[-–·,;]+|[-–·,;]+$/g,'').trim();
   if(v!=null&&(v<10||v>700)){rest=c;v=null}
   if(v==null&&u==null&&!rest)return null;
-  return{v,u,o:rest.slice(0,200)};
+  return{v,u,o:rest.slice(0,200),q:q&&v!=null};
 }
 function parseText(txt){
   const out=[],bad=[];const now=new Date();
@@ -474,13 +492,14 @@ function parseText(txt){
     const mo=+dm[2],dd=+dm[1];if(!dm[3]&&mo>now.getMonth()+2)y--;
     if(mo<1||mo>12||dd<1||dd>31){bad.push(line);continue}
     const d=y+'-'+pad(mo)+'-'+pad(dd);
-    cols.slice(1,9).forEach((c,i)=>{const p=parseCell(c);if(p)out.push({d,s:ORDER[i],v:p.v,t:'',u:p.u,o:p.o})});
+    cols.slice(1,9).forEach((c,i)=>{const p=parseCell(c);if(p)out.push({d,s:ORDER[i],v:p.v,t:'',u:p.u,o:p.o,q:p.q})});
   }
-  return{out,bad};
+  const m=new Map();for(const x of out)m.set(x.d+'|'+x.s,x);
+  return{out:[...m.values()],bad};
 }
 function prevTable(out){
   const days=[...new Set(out.map(x=>x.d))].sort();const map={};for(const x of out)map[x.d+'|'+x.s]=x;
-  return `<div class="scroll pv"><table><thead><tr><th>Data</th>${SLOTS.map(s=>`<th>${s.sh}</th>`).join('')}</tr></thead><tbody>${days.map(d=>`<tr><td class="dt">${br(d)}</td>${SLOTS.map(s=>{const x=map[d+'|'+s.k];return x?`<td class="${cls(x.v,s.k)}">${x.v!=null?'<b>'+x.v+'</b>':''}${(x.u!=null||x.o)?'<small>'+esc([x.u!=null?x.u+' UI':'',x.o].filter(Boolean).join(' · '))+'</small>':''}</td>`:'<td></td>'}).join('')}</tr>`).join('')}</tbody></table></div>`;
+  return `<div class="scroll pv"><table><thead><tr><th>Data</th>${SLOTS.map(s=>`<th>${s.sh}</th>`).join('')}</tr></thead><tbody>${days.map(d=>`<tr><td class="dt">${br(d)}</td>${SLOTS.map(s=>{const x=map[d+'|'+s.k];return x?`<td class="${cls(x.v,s.k)}${x.q?' q':''}">${x.v!=null?'<b>'+x.v+(x.q?'?':'')+'</b>':''}${(x.u!=null||x.o)?'<small>'+esc([x.u!=null?x.u+' UI':'',x.o].filter(Boolean).join(' · '))+'</small>':''}</td>`:'<td></td>'}).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
 const AIK='glicemia.ai';let ai={key:'',model:''};
@@ -515,18 +534,19 @@ function view(name,o={}){
     <h3>Foto da folha</h3>
     <p class="msg">Dica: a folha inteira na foto, com boa luz, sem sombra e o mais reta possível.</p>
     <label class="btn p big">Tirar foto agora<input type="file" accept="image/*" capture="environment" hidden></label>
-    <label class="btn big">Escolher foto da galeria<input type="file" accept="image/*" hidden></label>
+    <label class="btn big">Escolher da galeria (uma ou várias)<input type="file" accept="image/*" multiple hidden></label>
     <p>Depois de escolher a foto, a leitura <b>começa sozinha</b>. Não precisa apertar mais nada.</p>
     <button class="link" data-a="other">Prefiro usar o ChatGPT ou outra IA</button>`;return}
   if(name==='reading'){steps(2);let s=0;wb.innerHTML=`
     <h3>Lendo a folha…</h3>
     ${thumbUrl?`<img class="thumb" src="${thumbUrl}" alt="Foto escolhida">`:''}
     <div class="spin" role="progressbar" aria-label="Lendo"></div>
-    <p class="msg" style="text-align:center">A inteligência artificial está lendo os números.<br>Isso leva de 10 a 60 segundos. <b>Não feche esta tela.</b><br><span id="wzSec">0</span> s</p>`;
+    <p class="msg" style="text-align:center">${o.n>1?`<b>Foto ${o.i} de ${o.n}</b><br>`:''}A inteligência artificial está lendo os números.<br>Isso leva de 10 a 60 segundos. <b>Não feche esta tela.</b><br><span id="wzSec">0</span> s</p>`;
     tmr=setInterval(()=>{const e=$('wzSec');if(e)e.textContent=++s},1000);return}
   if(name==='result'){steps(3);const days=new Set(o.out.map(x=>x.d)).size,vals=o.out.filter(x=>x.v!=null).length;wb.innerHTML=`
     <h3>Confira os valores</h3>
     <p class="msg">Encontrei <b>${days} dia${days>1?'s':''}</b> e <b>${vals} medições</b>. Compare com a folha de papel antes de salvar.</p>
+    ${o.q?`<p class="msg" style="background:var(--hibg)">A IA ficou em dúvida em <b>${o.q} número${o.q>1?'s':''}</b>, com <b>?</b> e borda tracejada. Confira esses na folha. Se estiverem certos, é só salvar.</p>`:''}
     ${prevTable(o.out)}
     <button class="btn p big" data-a="save">Está certo: salvar na tabela</button>
     <button class="btn big" data-a="fix">Corrigir algum número</button>
@@ -569,30 +589,40 @@ async function saveKey(){
   }catch(_){keyMsg('Sem conexão com a internet. Confira e tente de novo.',1)}
 }
 function toJpeg(file){return new Promise((res,rej)=>{const url=URL.createObjectURL(file),img=new Image();
-  img.onload=()=>{const k=Math.min(1,1800/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.85).split(',')[1])};
+  img.onload=()=>{const k=Math.min(1,2400/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',.9).split(',')[1])};
   img.onerror=()=>rej(new Error('img'));img.src=url})}
-async function readPhoto(file){
-  if(thumbUrl)URL.revokeObjectURL(thumbUrl);thumbUrl=URL.createObjectURL(file);view('reading');
-  let data;try{data=await toJpeg(file)}catch(_){view('error',{msg:'Não consegui abrir essa imagem. Tente tirar a foto de novo.'});return}
+async function readOne(file){
+  let data;try{data=await toJpeg(file)}catch(_){return{err:'Não consegui abrir uma das imagens. Tente tirar a foto de novo.'}}
   const models=[...new Set([ai.model,...PREF].filter(Boolean))];let r,j,used;
   try{for(const m of models){used=m;
-      r=await fetch(API+'models/'+encodeURIComponent(m)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':ai.key},body:JSON.stringify({contents:[{parts:[{text:PROMPT},{inline_data:{mime_type:'image/jpeg',data}}]}],generationConfig:{temperature:0}})});
+      r=await fetch(API+'models/'+encodeURIComponent(m)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':ai.key},body:JSON.stringify({contents:[{parts:[{inline_data:{mime_type:'image/jpeg',data}},{text:PROMPT_JSON}]}],generationConfig:{responseMimeType:'application/json'}})});
       j=await r.json().catch(()=>({}));if(r.status!==404)break}
-  }catch(_){view('error',{msg:'Sem conexão com a internet. Confira e tente de novo.'});return}
+  }catch(_){return{err:'Sem conexão com a internet. Confira e tente de novo.'}}
   if(!r.ok){const t=(j.error&&j.error.message)||'';
-    if(r.status===400&&/key/i.test(t)||r.status===401||r.status===403)view('error',{msg:'A chave do Gemini não foi aceita. Toque em “Trocar a chave” e cole de novo.',rekey:1});
-    else if(r.status===429)view('error',{msg:'O limite gratuito do Gemini foi atingido por agora. Espere alguns minutos e tente de novo.'});
-    else view('error',{msg:'O Google não conseguiu ler a foto agora ('+r.status+'). Tente de novo em instantes.'});return}
+    if(r.status===400&&/key/i.test(t)||r.status===401||r.status===403)return{err:'A chave do Gemini não foi aceita. Toque em “Trocar a chave” e cole de novo.',rekey:1};
+    if(r.status===429)return{err:'O limite gratuito do Gemini foi atingido por agora. Espere alguns minutos e tente de novo.'};
+    return{err:'O Google não conseguiu ler a foto agora ('+r.status+'). Tente de novo em instantes.'}}
   if(used!==ai.model){ai.model=used;saveAi()}
-  wzText=((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(p=>p.text||'').join('').trim();
+  const raw=((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).filter(p=>!p.thought).map(p=>p.text||'').join('').trim();
+  return{txt:jsonToText(raw)??raw};
+}
+async function readPhotos(files){
+  const parts=[];
+  for(let i=0;i<files.length;i++){
+    if(thumbUrl)URL.revokeObjectURL(thumbUrl);thumbUrl=URL.createObjectURL(files[i]);view('reading',{i:i+1,n:files.length});
+    const res=await readOne(files[i]);
+    if(res.err){if(!parts.length){view('error',{msg:res.err,rekey:res.rekey});return}toast('Uma foto não pôde ser lida');break}
+    if(res.txt)parts.push(res.txt);
+  }
+  wzText=parts.join('\n');
   showResult('Não encontrei números nesta foto. Tente uma foto mais nítida, com a folha inteira e boa luz.');
 }
-function showResult(errMsg){const {out}=parseText(wzText);if(!out.length){view('error',{msg:errMsg}) ;return}view('result',{out})}
-function commit(){const {out}=parseText(wzText);if(!out.length)return;
+function showResult(errMsg){const {out}=parseText(wzText);if(!out.length){view('error',{msg:errMsg}) ;return}view('result',{out,q:out.filter(x=>x.q).length})}
+function commit(){const out=parseText(wzText).out.map(({q,...x})=>x);if(!out.length)return;
   const ks=new Set(out.map(x=>x.d+'|'+x.s));st.e=st.e.filter(e=>!ks.has(e.d+'|'+e.s)).concat(out);st.per=0;save();render();wz.close();
   toast(out.filter(x=>x.v!=null).length+' medições salvas!');$('tblWrap').scrollIntoView({behavior:'smooth',block:'start'})}
 function openWz(forceKey){if(!wz.open)wz.showModal();view(forceKey||!ai.key?'key':'photo');wz.scrollTop=0}
-wb.addEventListener('change',e=>{if(e.target.type!=='file')return;const f=e.target.files[0];e.target.value='';if(f)readPhoto(f)});
+wb.addEventListener('change',e=>{if(e.target.type!=='file')return;const fs=[...e.target.files];e.target.value='';if(fs.length)readPhotos(fs)});
 wb.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
   if(a==='paste'||a==='pasteot'){const el=$(a==='paste'?'wzKeyIn':'wzOt');try{el.value=(await navigator.clipboard.readText()).trim()}catch(_){el.focus();toast('Toque e segure no campo e escolha “Colar”')}}
   else if(a==='savekey')saveKey();
