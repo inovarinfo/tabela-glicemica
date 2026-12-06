@@ -11,8 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-512.png">
 <title>Controle Glicêmico</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.webmanifest">
 <style>
 /* VOICE: clínico, calmo, legível para quem mede a glicemia 6x por dia.
    IDEA: a folha de controle em papel que o paciente leva ao médico — agora com médias.
@@ -23,7 +22,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
 h1,h2{line-height:1.1;text-wrap:balance;margin:0}h2{font-size:22px;margin-bottom:12px}
 .band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1240px;margin:0 auto}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -528,7 +527,7 @@ function view(name,o={}){
     <button class="btn big" data-a="paste">Colar</button>
     <button class="btn p big" data-a="savekey">Salvar e continuar</button>
     <p class="msg" id="wzKeyMsg" hidden></p>
-    <p class="mut">A chave fica salva só neste celular. A foto é enviada ao Google apenas para a leitura.</p>
+    <p class="mut">A chave fica salva só neste celular. <b>Atenção:</b> na chave gratuita, o Google pode guardar e revisar as fotos enviadas para melhorar os produtos dele. Se preferir mais privacidade, use uma chave com faturamento ativado no Google (custo muito baixo) ou lance os valores à mão.</p>
     <button class="link" data-a="other">Não quero criar chave: usar o ChatGPT ou outra IA</button>`;return}
   if(name==='photo'){steps(1);wb.innerHTML=`
     <h3>Foto da folha</h3>
@@ -640,6 +639,7 @@ $('wzOpen').onclick=()=>openWz();$('wzKey').onclick=()=>openWz(true);$('wzTop').
 
 render();
 }
+if('serviceWorker' in navigator&&window.isSecureContext&&location.protocol!=='file:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 </script>
 </body>
 </html>
